@@ -179,10 +179,10 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
         </div>
 
         <div class="flex items-center gap-gutter-md">
-          <span class="px-2.5 py-1 rounded-full bg-light-surface-container border border-light-outline-variant/60 font-mono text-mono-sm text-light-on-surface-variant" data-design-text-token="mono-sm">127.0.0.1:7700</span>
-          <div class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-light-success-container text-light-on-success-container">
-            <span class="w-2 h-2 rounded-full bg-system-green"></span>
-            <span class="font-label text-label-md" data-design-text-token="label-md">Live</span>
+          <span data-host-addr class="px-2.5 py-1 rounded-full bg-light-surface-container border border-light-outline-variant/60 font-mono text-mono-sm text-light-on-surface-variant" data-design-text-token="mono-sm">127.0.0.1:6011</span>
+          <div data-live-badge class="inline-flex items-center gap-1.5 px-2.5 py-1 rounded-full bg-light-success-container text-light-on-success-container">
+            <span data-live-dot class="w-2 h-2 rounded-full bg-system-green"></span>
+            <span data-live-label class="font-label text-label-md" data-design-text-token="label-md">Live</span>
           </div>
         </div>
       </div>
@@ -209,13 +209,13 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
 
         <div class="flex items-center gap-gutter-md pt-gutter-xs">
           <!-- COMPONENT: button-primary -->
-          <a href="system_resources.html" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-xl py-2.5 rounded-full bg-light-primary text-light-on-primary ring-1 ring-inset ring-light-surface-bright/25 shadow-md hover:opacity-95 active:scale-[0.98] transition-transform duration-state-change ease-state-change">
+          <a href="{{ url_for('resources') }}" data-component-id="button-primary" data-component-type="button" data-component-variant="primary" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-xl py-2.5 rounded-full bg-light-primary text-light-on-primary ring-1 ring-inset ring-light-surface-bright/25 shadow-md hover:opacity-95 active:scale-[0.98] transition-transform duration-state-change ease-state-change">
             <span class="font-label text-label-lg" data-design-text-token="label-lg">Open Dashboard</span>
             <span class="material-symbols-outlined text-[18px]" aria-hidden="true">arrow_forward</span>
           </a>
 
           <!-- COMPONENT: button-secondary -->
-          <a href="local_network_ports.html" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-xl py-2.5 rounded-full bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant/80 shadow-sm hover:bg-light-surface-container-low active:scale-[0.98] transition-transform duration-state-change ease-state-change">
+          <a href="{{ url_for('ports') }}" data-component-id="button-secondary" data-component-type="button" data-component-variant="secondary" class="inline-flex items-center justify-center gap-gutter-sm px-gutter-xl py-2.5 rounded-full bg-light-surface-container-lowest text-light-on-surface border border-light-outline-variant/80 shadow-sm hover:bg-light-surface-container-low active:scale-[0.98] transition-transform duration-state-change ease-state-change">
             <span class="font-label text-label-lg" data-design-text-token="label-lg">View Ports</span>
           </a>
         </div>
@@ -226,8 +226,8 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
         <!-- Subtle Top Stage Bar -->
         <div class="relative z-10 px-gutter-xl py-gutter-md flex items-center justify-between border-b border-light-outline-variant/50 bg-light-surface-container-low/70 backdrop-blur-md">
           <div class="flex items-center gap-gutter-md">
-            <span class="font-mono text-mono-sm text-light-on-surface" data-design-text-token="mono-sm">arch-workstation</span>
-            <span class="font-mono text-mono-sm text-light-on-surface-variant" data-design-text-token="mono-sm">6.12.8-arch1-1</span>
+            <span data-host-name class="font-mono text-mono-sm text-light-on-surface" data-design-text-token="mono-sm">localhost</span>
+            <span data-host-kernel class="font-mono text-mono-sm text-light-on-surface-variant" data-design-text-token="mono-sm">...</span>
           </div>
           <div class="flex items-center gap-gutter-lg">
             <span class="inline-flex items-center gap-1.5 font-label text-label-md text-light-on-surface-variant" data-design-text-token="label-md">
@@ -292,8 +292,11 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
     </main>
   </div>
 
+  <script src="{{ url_for('static', filename='js/heimdall.js') }}"></script>
   <script>
     (function () {
+      if (window.Heimdall) window.Heimdall.hydrateHeaderStatus();
+
       var stage = document.getElementById('telemetry-stage');
       var canvas = document.getElementById('wave-canvas');
       var vline = document.getElementById('pointer-vline');
@@ -301,8 +304,35 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
       var ring = document.getElementById('pointer-ring');
       var cursor = document.getElementById('macos-cursor');
       var pill = document.getElementById('pointer-pill');
+      var pillTime = document.getElementById('pill-time');
       var pillVal = document.getElementById('pill-val');
       if (!stage || !canvas) return;
+
+      var liveCpu = null;
+      var liveRam = null;
+      var liveNet = 0;
+
+      try {
+        var evtSource = new EventSource('/api/metrics/stream');
+        evtSource.onopen = function () {
+          if (window.Heimdall) window.Heimdall.setLiveBadge('live');
+        };
+        evtSource.onmessage = function (event) {
+          try {
+            var data = JSON.parse(event.data);
+            liveCpu = Number(data.cpu_total) || 0;
+            liveRam = Number(data.ram && data.ram.percent) || 0;
+            var netKbps = (Number(data.net_io && data.net_io.down_kbps) || 0) + (Number(data.net_io && data.net_io.up_kbps) || 0);
+            liveNet = Math.min(100, netKbps / 100);
+            if (pillTime && window.Heimdall) {
+              pillTime.textContent = window.Heimdall.formatClock(data.timestamp || new Date(), true);
+            }
+          } catch (e) {}
+        };
+        evtSource.onerror = function () {
+          if (window.Heimdall) window.Heimdall.setLiveBadge('reconnecting');
+        };
+      } catch (e) {}
 
       var ctx = canvas.getContext('2d');
       var width = 0;
@@ -374,6 +404,17 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
         pointer.x += (pointer.targetX - pointer.x) * 0.14;
         pointer.y += (pointer.targetY - pointer.y) * 0.14;
 
+        if (liveCpu !== null) {
+          var targetCpuBase = 0.78 - (Math.min(100, liveCpu) / 100) * 0.50;
+          waves[1].base += (targetCpuBase - waves[1].base) * 0.05;
+          waves[1].amp += ((18 + liveCpu * 0.35) - waves[1].amp) * 0.05;
+        }
+        if (liveRam !== null) {
+          var targetRamBase = 0.80 - (Math.min(100, liveRam) / 100) * 0.45;
+          waves[2].base += (targetRamBase - waves[2].base) * 0.05;
+        }
+        waves[3].amp += ((14 + liveNet * 0.25) - waves[3].amp) * 0.05;
+
         ctx.clearRect(0, 0, width, height);
         drawGrid();
 
@@ -419,8 +460,12 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
         pill.style.left = leftPct;
         pill.style.top = pillTopPx + 'px';
 
-        var pctVal = Math.max(12, Math.min(96, 100 - (topPx / Math.max(1, height)) * 100)).toFixed(1);
-        pillVal.textContent = pctVal + '% load';
+        if (liveCpu !== null && !pointer.active) {
+          pillVal.textContent = liveCpu.toFixed(1) + '% CPU';
+        } else {
+          var pctVal = Math.max(12, Math.min(96, 100 - (topPx / Math.max(1, height)) * 100)).toFixed(1);
+          pillVal.textContent = pctVal + '% load';
+        }
 
         requestAnimationFrame(render);
       }

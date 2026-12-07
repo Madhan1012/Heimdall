@@ -170,28 +170,28 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
     <header class="sticky top-0 z-30 bg-light-surface-bright/85 backdrop-blur-xl border-b border-light-outline-variant/80">
       <div class="max-w-[1360px] mx-auto px-page-margin h-14 flex items-center justify-between gap-gutter-lg">
         <div class="flex items-center gap-gutter-md">
-          <a href="landing_page.html" class="flex items-center gap-gutter-sm hover:opacity-80 transition-opacity">
+          <a href="{{ url_for('index') }}" class="flex items-center gap-gutter-sm hover:opacity-80 transition-opacity">
             <div class="w-6 h-6 rounded-sm bg-light-primary flex items-center justify-center text-light-on-primary shadow-sm">
               <span class="font-headline text-label-md font-bold" data-design-text-token="label-md">H</span>
             </div>
             <span class="font-title text-title-md text-light-on-surface" data-design-text-token="title-md">Heimdall</span>
           </a>
           <div class="hidden md:flex items-center gap-gutter-sm pl-gutter-sm">
-            <span class="px-2.5 py-0.5 rounded-full bg-light-surface-container border border-light-outline-variant/60 font-mono text-mono-sm text-light-on-surface" data-design-text-token="mono-sm">arch-workstation</span>
-            <span class="font-mono text-mono-sm text-light-on-surface-variant" data-design-text-token="mono-sm">6.12.8-arch1-1</span>
-            <span class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">up 14d 06h 22m</span>
+            <span data-host-name class="px-2.5 py-0.5 rounded-full bg-light-surface-container border border-light-outline-variant/60 font-mono text-mono-sm text-light-on-surface" data-design-text-token="mono-sm">localhost</span>
+            <span data-host-kernel class="font-mono text-mono-sm text-light-on-surface-variant" data-design-text-token="mono-sm">...</span>
+            <span data-host-uptime class="font-mono text-mono-sm text-light-on-surface-variant tabular-nums" data-design-text-token="mono-sm">up --</span>
           </div>
         </div>
 
         <nav aria-label="Dashboard sections">
           <div role="tablist" class="inline-flex items-center p-1 rounded bg-light-surface-container border border-light-outline-variant/60 gap-0.5">
-            <a href="system_resources.html" role="tab" aria-selected="false" class="px-gutter-lg py-1 rounded-sm text-light-on-surface-variant hover:text-light-on-surface font-label text-label-lg transition-colors">
+            <a href="{{ url_for('resources') }}" role="tab" aria-selected="false" class="px-gutter-lg py-1 rounded-sm text-light-on-surface-variant hover:text-light-on-surface font-label text-label-lg transition-colors">
               <span data-design-text-token="label-lg">Resources</span>
             </a>
-            <a href="active_workload.html" role="tab" aria-selected="false" class="px-gutter-lg py-1 rounded-sm text-light-on-surface-variant hover:text-light-on-surface font-label text-label-lg transition-colors">
+            <a href="{{ url_for('workloads') }}" role="tab" aria-selected="false" class="px-gutter-lg py-1 rounded-sm text-light-on-surface-variant hover:text-light-on-surface font-label text-label-lg transition-colors">
               <span data-design-text-token="label-lg">Workloads</span>
             </a>
-            <a href="local_network_ports.html" role="tab" aria-selected="false" class="px-gutter-lg py-1 rounded-sm text-light-on-surface-variant hover:text-light-on-surface font-label text-label-lg transition-colors">
+            <a href="{{ url_for('ports') }}" role="tab" aria-selected="false" class="px-gutter-lg py-1 rounded-sm text-light-on-surface-variant hover:text-light-on-surface font-label text-label-lg transition-colors">
               <span data-design-text-token="label-lg">Ports</span>
             </a>
           </div>
@@ -294,4 +294,6 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
 
 
 
+  <script src="{{ url_for('static', filename='js/heimdall.js') }}"></script>
+  <script>if (window.Heimdall) window.Heimdall.hydrateHeaderStatus();</script>
 </body></html>
