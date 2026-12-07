@@ -315,7 +315,7 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
       var dlgDesc = document.getElementById('kill-dialog-desc');
       var cancelBtn = document.getElementById('cancel-kill-workload');
       var confirmBtn = document.getElementById('confirm-kill-workload');
-      var pendingKill = null;
+      var pendingAction = null;
 
       function renderUnavailableCard(icon, title, description) {
         return (
@@ -381,16 +381,46 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
           return;
         }
         var containers = docker.containers || [];
-        dockerSummary.textContent = containers.length + ' container' + (containers.length === 1 ? '' : 's');
+        var runningCount = containers.filter(function (c) {
+          return String(c.status || '').toLowerCase() === 'running';
+        }).length;
+        dockerSummary.textContent = containers.length + ' container' + (containers.length === 1 ? '' : 's') + (runningCount ? ' · ' + runningCount + ' running' : '');
         if (!containers.length) {
           dockerContainer.innerHTML = renderUnavailableCard('deployed_code', 'No Docker containers found', 'No running or exited containers were reported by Docker.');
           return;
         }
         dockerContainer.innerHTML =
-          '<div class="bg-light-surface-container-lowest rounded-lg border border-light-outline-variant/70 shadow-sm overflow-hidden"><table class="w-full text-left border-collapse">' +
+          '<div data-component-type="table" data-component-variant="standard" class="bg-light-surface-container-lowest rounded-lg border border-light-outline-variant/70 shadow-sm overflow-hidden">' +
+          '<table class="w-full text-left border-collapse">' +
+          '<thead class="bg-light-surface-container-low border-b border-light-outline-variant/70">' +
+            '<tr>' +
+              '<th scope="col" class="px-gutter-lg py-gutter-md font-label text-label-sm uppercase text-light-on-surface-variant w-[44%]"><span data-design-text-token="label-sm">Container / Image</span></th>' +
+              '<th scope="col" class="px-gutter-lg py-gutter-md font-label text-label-sm uppercase text-light-on-surface-variant w-[18%]"><span data-design-text-token="label-sm">Status</span></th>' +
+              '<th scope="col" class="px-gutter-lg py-gutter-md font-label text-label-sm uppercase text-light-on-surface-variant w-[22%]"><span data-design-text-token="label-sm">Container ID</span></th>' +
+              '<th scope="col" class="px-gutter-lg py-gutter-md font-label text-label-sm uppercase text-light-on-surface-variant text-right w-[16%]"><span data-design-text-token="label-sm">Actions</span></th>' +
+            '</tr>' +
+          '</thead>' +
           '<tbody class="divide-y divide-light-outline-variant/50">' +
           containers.map(function (c) {
-            return '<tr class="hover:bg-light-surface-container-low"><td class="px-gutter-lg py-gutter-md font-mono text-mono-md text-light-on-surface">' + H.escapeHtml(c.name || c) + '</td></tr>';
+            var isRunning = String(c.status || '').toLowerCase() === 'running';
+            var action = isRunning ? 'stop' : 'start';
+            var btnLabel = isRunning ? 'Stop' : 'Start';
+            var btnStyle = isRunning
+              ? 'bg-light-error-container text-light-on-error-container border border-light-error/25 hover:bg-light-error/20'
+              : 'bg-light-success-container text-light-on-success-container border border-light-success/25 hover:bg-light-success/20';
+            return (
+              '<tr class="hover:bg-light-surface-container-low transition-colors duration-state-change">' +
+                '<td class="px-gutter-lg py-gutter-md max-w-[460px]">' +
+                  '<div class="font-mono text-mono-md text-light-on-surface font-medium truncate">' + H.escapeHtml(c.name || c.id) + '</div>' +
+                  '<div class="font-mono text-mono-sm text-light-on-surface-variant truncate" title="' + H.escapeHtml(c.image || '') + '">' + H.escapeHtml(c.image || '') + '</div>' +
+                '</td>' +
+                '<td class="px-gutter-lg py-gutter-md">' + statusBadge(c.status) + '</td>' +
+                '<td class="px-gutter-lg py-gutter-md font-mono text-mono-md text-light-on-surface tabular-nums">' + H.escapeHtml(c.id || '') + '</td>' +
+                '<td class="px-gutter-lg py-gutter-md text-right">' +
+                  '<button type="button" data-container-id="' + H.escapeHtml(c.id) + '" data-container-name="' + H.escapeHtml(c.name || c.id) + '" data-action="' + action + '" class="docker-action-btn px-gutter-md py-1 rounded-sm shadow-sm font-label text-label-md active:scale-[0.98] transition-transform duration-state-change ' + btnStyle + '"><span>' + btnLabel + '</span></button>' +
+                '</td>' +
+              '</tr>'
+            );
           }).join('') +
           '</tbody></table></div>';
       }
@@ -444,37 +474,90 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
           });
       }
 
+      function runDockerAction(containerId, action, btn) {
+        if (btn) {
+          btn.disabled = true;
+          btn.classList.add('opacity-60', 'cursor-not-allowed');
+          var labelEl = btn.querySelector('span');
+          if (labelEl) labelEl.textContent = action === 'stop' ? 'Stopping...' : 'Starting...';
+        }
+
+        fetch('/api/docker/' + encodeURIComponent(containerId) + '/' + encodeURIComponent(action), { method: 'POST' })
+          .then(function (res) {
+            return res.json().then(function (body) { return { ok: res.ok, body: body }; });
+          })
+          .then(function (result) {
+            if (H) H.showToast(result.body.message || (result.ok ? 'Container ' + action + 'ed.' : 'Failed to ' + action + ' container.'), result.ok ? 'success' : 'error');
+            fetchWorkloads();
+          })
+          .catch(function () {
+            if (H) H.showToast('Network error while attempting to ' + action + ' container.', 'error');
+            fetchWorkloads();
+          });
+      }
+
       document.addEventListener('click', function (e) {
         var retryBtn = e.target.closest('.retry-workloads-btn');
         if (retryBtn) {
           fetchWorkloads();
           return;
         }
+        var dockerBtn = e.target.closest('.docker-action-btn');
+        if (dockerBtn) {
+          var cid = dockerBtn.dataset.containerId;
+          var cname = dockerBtn.dataset.containerName;
+          var action = dockerBtn.dataset.action;
+          if (action === 'stop') {
+            pendingAction = {
+              type: 'docker',
+              id: cid,
+              name: cname,
+              action: 'stop',
+              btn: dockerBtn,
+            };
+            dlgTitle.textContent = 'Stop ' + cname + '?';
+            dlgDesc.textContent = 'This will stop Docker container ' + cname + ' (' + cid + ').';
+            var confirmSpan = confirmBtn.querySelector('span');
+            if (confirmSpan) confirmSpan.textContent = 'Stop';
+            dlg.showModal();
+          } else {
+            runDockerAction(cid, action, dockerBtn);
+          }
+          return;
+        }
         var killBtn = e.target.closest('.kill-workload-btn');
         if (killBtn) {
-          pendingKill = {
+          pendingAction = {
+            type: 'kill',
             pid: Number(killBtn.dataset.pid),
             name: killBtn.dataset.name,
           };
-          dlgTitle.textContent = 'Terminate ' + pendingKill.name + '?';
-          dlgDesc.textContent = 'This sends SIGTERM to ' + pendingKill.name + ' (PID ' + pendingKill.pid + ').';
+          dlgTitle.textContent = 'Terminate ' + pendingAction.name + '?';
+          dlgDesc.textContent = 'This sends SIGTERM to ' + pendingAction.name + ' (PID ' + pendingAction.pid + ').';
+          var killSpan = confirmBtn.querySelector('span');
+          if (killSpan) killSpan.textContent = 'Terminate';
           dlg.showModal();
         }
       });
 
       cancelBtn.addEventListener('click', function () {
-        pendingKill = null;
+        pendingAction = null;
         dlg.close();
       });
 
       confirmBtn.addEventListener('click', function () {
-        if (!pendingKill) {
+        if (!pendingAction) {
           dlg.close();
           return;
         }
-        var target = pendingKill;
-        pendingKill = null;
+        var target = pendingAction;
+        pendingAction = null;
         dlg.close();
+
+        if (target.type === 'docker') {
+          runDockerAction(target.id, target.action, target.btn);
+          return;
+        }
 
         fetch('/api/workloads/' + encodeURIComponent(target.pid), { method: 'DELETE' })
           .then(function (res) {
