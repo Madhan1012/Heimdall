@@ -1,5 +1,14 @@
 import re
 import psutil
+import requests
+
+try:
+    import docker
+    HAS_DOCKER = True
+except ImportError:
+    HAS_DOCKER = False
+
+OLLAMA_BASE_URL = "http://127.0.0.1:11434"
 
 # Common user-session background daemons to hide from "User Applications"
 IGNORED_USER_DAEMONS = {
@@ -82,10 +91,48 @@ class WorkloadCollector:
         return {
             "apps": apps,
             "conda": conda_procs,
-            # Wired up in Phase 4
-            "docker": {"available": False, "containers": []},
-            "ollama": {"available": False, "models": []},
+            "docker": self._collect_docker(),
+            "ollama": self._collect_ollama(),
         }
+
+    @staticmethod
+    def _collect_docker() -> dict:
+        if not HAS_DOCKER:
+            return {"available": False, "containers": []}
+        try:
+            client = docker.from_env(timeout=2)
+            containers = []
+            for c in client.containers.list(all=True):
+                containers.append({
+                    "id": c.short_id,
+                    "name": c.name,
+                    "image": c.image.tags[0] if c.image.tags else c.image.short_id,
+                    "status": c.status,  # running, exited, paused, etc.
+                })
+            client.close()
+            return {"available": True, "containers": containers}
+        except Exception:
+            return {"available": False, "containers": []}
+
+    @staticmethod
+    def _collect_ollama() -> dict:
+        try:
+            res = requests.get(f"{OLLAMA_BASE_URL}/api/ps", timeout=1.5)
+            res.raise_for_status()
+            data = res.json()
+            models = []
+            for m in data.get("models", []):
+                size_vram = m.get("size_vram", 0)
+                size_total = m.get("size", 0)
+                models.append({
+                    "name": m.get("name", "unknown"),
+                    "size_mb": round(size_total / (1024 ** 2), 1),
+                    "vram_mb": round(size_vram / (1024 ** 2), 1),
+                    "expires_at": m.get("expires_at", ""),
+                })
+            return {"available": True, "models": models}
+        except Exception:
+            return {"available": False, "models": []}
 
     @staticmethod
     def _detect_conda_env(proc: psutil.Process, exe: str) -> str | None:

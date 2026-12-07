@@ -1,4 +1,5 @@
 import threading
+from app.collectors.gpu import GPUCollector
 from app.collectors.system import SystemCollector
 from app.database.repository import MetricsRepository
 
@@ -8,6 +9,7 @@ class MetricsPoller:
         self.repo = repo
         self.interval = interval_seconds
         self.collector = SystemCollector()
+        self.gpu_collector = GPUCollector()
         self._stop_event = threading.Event()
         self._thread: threading.Thread | None = None
 
@@ -28,7 +30,13 @@ class MetricsPoller:
         while not self._stop_event.wait(self.interval):
             try:
                 snapshot = self.collector.collect()
-                self.repo.insert_metric(snapshot)
+                gpus = self.gpu_collector.collect()
+                primary_gpu = gpus[0] if gpus else None
+                self.repo.insert_metric(
+                    snapshot,
+                    gpu_util=primary_gpu["util_percent"] if primary_gpu else None,
+                    gpu_vram_mb=primary_gpu["vram_used_mb"] if primary_gpu else None,
+                )
                 tick += 1
                 if tick % 120 == 0:
                     self.repo.prune_old_metrics(hours=24)

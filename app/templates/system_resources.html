@@ -673,12 +673,15 @@ if (typeof module !== 'undefined') module.exports = globalThis.tailwind.config;
           el('kpi-ram-sub').textContent = ramSub;
         }
 
-        // KPI: GPU (future-ready)
-        if (data.gpu && data.gpu.util_percent != null) {
-          el('kpi-gpu-val').textContent = Number(data.gpu.util_percent).toFixed(1) + '%';
-          var vramPct = data.gpu.vram_total_mb ? (data.gpu.vram_used_mb / data.gpu.vram_total_mb) * 100 : 0;
-          el('kpi-gpu-bar').style.width = Math.min(100, vramPct).toFixed(1) + '%';
-          el('kpi-gpu-sub').textContent = (data.gpu.name || 'GPU') + ' · ' + H.formatMemoryMB(data.gpu.vram_used_mb) + ' / ' + H.formatMemoryMB(data.gpu.vram_total_mb);
+        // KPI: GPU
+        var gpu = Array.isArray(data.gpu) ? data.gpu[0] : data.gpu;
+        if (gpu && gpu.util_percent != null) {
+          var gpuUtil = Number(gpu.util_percent) || 0;
+          el('kpi-gpu-val').textContent = gpuUtil.toFixed(1) + '%';
+          el('kpi-gpu-bar').style.width = Math.min(100, gpuUtil).toFixed(1) + '%';
+          var gpuSub = (gpu.name || 'GPU') + ' · ' + H.formatMemoryMB(gpu.vram_used_mb) + ' / ' + H.formatMemoryMB(gpu.vram_total_mb);
+          if (gpu.temp_c != null) gpuSub += ' · ' + Number(gpu.temp_c).toFixed(0) + '°C';
+          el('kpi-gpu-sub').textContent = gpuSub;
         }
 
         // KPI: Network
