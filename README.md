@@ -53,7 +53,7 @@ Checking a Linux dev machine usually means juggling five terminal tools (`btop`,
 ### Installation
 
 ```bash
-git clone [https://github.com/Madhan1012/heimdall.git](https://github.com/Madhan1012/heimdall.git)
+git clone https://github.com/Madhan1012/heimdall.git
 cd heimdall
 
 # Create and activate an isolated environment (Conda or venv)
