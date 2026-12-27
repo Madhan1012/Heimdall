@@ -80,7 +80,7 @@ class SystemController:
         keep_alive = 0 if action == "unload" else "5m"
         try:
             res = requests.post(
-                "http://127.0.0.1:11434/api/generate",
+                "http://127.0.0.1:4003/api/generate",
                 json={"model": model, "keep_alive": keep_alive},
                 timeout=30,
             )

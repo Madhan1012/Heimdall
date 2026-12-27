@@ -71,7 +71,7 @@
 
   function hydrateHeaderStatus() {
     document.querySelectorAll('[data-host-addr]').forEach(function (el) {
-      el.textContent = window.location.host || '127.0.0.1:6011';
+      el.textContent = window.location.host || '127.0.0.1:6006';
     });
 
     function fetchStatus() {

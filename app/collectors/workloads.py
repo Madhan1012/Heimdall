@@ -8,7 +8,7 @@ try:
 except ImportError:
     HAS_DOCKER = False
 
-OLLAMA_BASE_URL = "http://127.0.0.1:11434"
+OLLAMA_BASE_URL = "http://127.0.0.1:4003"
 
 # Common user-session background daemons to hide from "User Applications"
 IGNORED_USER_DAEMONS = {

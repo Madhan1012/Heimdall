@@ -32,14 +32,14 @@ Checking a Linux dev machine usually means juggling five terminal tools (`btop`,
 - **Rolling SQLite History:** A background daemon logs snapshots every 5 seconds and automatically prunes records older than 24 hours to power `15m / 1h / 6h / 24h` Chart.js sparklines.
 
 ### 2. Active Workloads (Non-System)
-- **Local AI (Ollama):** Inspects `localhost:11434/api/ps` to display loaded models, VRAM footprint, and expiration—with one-click **Load / Unload** controls.
+- **Local AI (Ollama):** Inspects `localhost:4003/api/ps` to display loaded models, VRAM footprint, and expiration—with one-click **Load / Unload** controls.
 - **Docker Containers:** Lists containers via `/var/run/docker.sock` with **Start / Stop / Restart** actions.
 - **Conda Environments:** Inspects `/proc/<pid>/exe` and process environments to group active Python/Conda workloads by environment name.
 - **User Applications:** Filters out kernel threads and background session daemons (`UID >= 1000`) to surface actual user apps sorted by memory usage.
 
 ### 3. Local Network Ports
 - Lists all listening TCP and bound UDP sockets mapped to their owning PID, process name, full command line, and working directory.
-- Highlights common developer ports (`3000`, `5000`, `5173`, `8000`, `8080`, `11434`, etc.) and provides a **Free Port** (`SIGTERM` → `SIGKILL`) action.
+- Highlights common developer ports (`3000`, `5000`, `5173`, `8000`, `8080`, `4003`, etc.) and provides a **Free Port** (`SIGTERM` → `SIGKILL`) action.
 
 ---
 
@@ -48,7 +48,7 @@ Checking a Linux dev machine usually means juggling five terminal tools (`btop`,
 ### Prerequisites
 - Linux (built and tested on Arch-based distributions)
 - Python 3.11+
-- *(Optional)* Docker daemon, Ollama (`localhost:11434`), or NVIDIA drivers (`nvidia-ml-py`)—Heimdall degrades gracefully if any of these are absent.
+- *(Optional)* Docker daemon, Ollama (`localhost:4003`), or NVIDIA drivers (`nvidia-ml-py`)—Heimdall degrades gracefully if any of these are absent.
 
 ### Installation
 
@@ -62,3 +62,24 @@ conda activate heim
 
 # Install dependencies
 pip install -r requirements.txt
+```
+
+### Desktop Widget (PyQt5)
+
+A lightweight native desktop version of the dashboard — no browser and no
+Flask server required. It reuses the same collectors/controllers directly,
+polls system metrics every second (workloads/ports every 5s) on a background
+thread, and lives in the system tray when closed.
+
+```bash
+conda activate heim        # use the `heim` conda env for everything
+pip install PyQt5          # if not already installed via requirements.txt
+
+python -m desktop          # or: python run_desktop.py
+python -m desktop --refresh 2   # slower system refresh (seconds)
+```
+
+Features mirror the web UI: Resources (CPU/RAM/GPU/network KPIs, per-core
+bars, disk I/O, 60m history), Workloads (Ollama unload, Docker
+start/stop/restart, Conda + user-app terminate), and Ports (search, dev-port
+badges, free port) — all destructive actions ask for confirmation first.
